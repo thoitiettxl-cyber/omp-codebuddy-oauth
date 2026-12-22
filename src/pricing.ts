@@ -42,9 +42,16 @@ export function formatCreditsValue(n: number): string {
   return String(Math.round(n * 100) / 100);
 }
 
-/** 折扣系数 → 中文折扣描述：0.5 → "5折"，0.75 → "7.5折"，0.333 → "3.3折"。 */
+/** 折扣系数 → 英文折扣描述：0.5 → "50% off"，0.75 → "25% off"，0.333 → "66.7% off"。 */
 export function formatFactor(factor: number): string {
-  return `${Math.round(factor * 100) / 10}折`;
+  const pct = Math.round((1 - factor) * 1000) / 10;
+  return `${pct}% off`;
+}
+
+/** 服务端 badge 可能是中文；非中文才原样显示，否则回退英文默认词。 */
+function badgeText(label: string | undefined, fallback: string): string {
+  if (!label || /[\u4e00-\u9fff]/.test(label)) return fallback;
+  return label;
 }
 
 function parseHm(hm: string | undefined): number | null {
@@ -143,7 +150,7 @@ export function promotionWindowText(p: RemotePromotion): string {
     .map((w) => (w.start && w.end ? `${w.start}–${w.end}` : w.start || w.end || ""))
     .filter(Boolean)
     .join("、");
-  const until = s?.validUntil ? `至${formatDateInZone(s.validUntil, s.timezone)}` : "";
+  const until = s?.validUntil ? `until ${formatDateInZone(s.validUntil, s.timezone)}` : "";
   return [windows, until].filter(Boolean).join(" ");
 }
 
@@ -180,20 +187,21 @@ export function priceLabelForModel(
   const promo = bestPromotion(promotions, modelId, now);
   const factor = promo?.discount?.factor;
   const badge = promo?.badge?.label;
-  if (promo && factor === 0) return badge || "限时免费";
+  if (promo && factor === 0) return badgeText(badge, "limited-time free");
   if (promo && factor !== undefined && factor > 0 && factor < 1) {
     const discounted = base !== null ? formatCreditsValue(base * factor) : undefined;
-    const zhe = formatFactor(factor);
-    return discounted !== undefined ? `${discounted}分(${badge || "折扣"}${zhe})` : `${badge || "折扣"}${zhe}`;
+    const off = formatFactor(factor);
+    const label = badgeText(badge, "discount");
+    return discounted !== undefined ? `${discounted} credits (${label}, ${off})` : `${label}, ${off}`;
   }
   if (promo) {
-    // 角标型促销（无 discount 字段，如 deepseek "错峰使用"）：保留价格 + 角标
-    const baseText = base === null ? undefined : base === 0 ? "免费" : `${formatCreditsValue(base)}分`;
-    if (baseText && badge) return `${baseText}(${badge})`;
-    return baseText ?? badge;
+    // 角标型促销（无 discount 字段）：保留价格 + 角标
+    const baseText = base === null ? undefined : base === 0 ? "free" : `${formatCreditsValue(base)} credits`;
+    if (baseText && badge) return `${baseText}(${badgeText(badge, "promo")})`;
+    return baseText ?? (badge ? badgeText(badge, "promo") : undefined);
   }
   if (base === null) return undefined;
-  return base === 0 ? "免费" : `${formatCreditsValue(base)}分`;
+  return base === 0 ? "free" : `${formatCreditsValue(base)} credits`;
 }
 
 /**
@@ -216,10 +224,10 @@ export function priceStatusForModel(
   const upcoming = anyPromotion(promotions, modelId, now);
   if (upcoming) {
     const window = promotionWindowText(upcoming);
-    const baseText = base === null ? "" : base === 0 ? "免费" : `${formatCreditsValue(base)}分`;
-    const hint = upcoming.badge?.label || "折扣";
+    const baseText = base === null ? "" : base === 0 ? "free" : `${formatCreditsValue(base)} credits`;
+    const hint = badgeText(upcoming.badge?.label, "discount");
     return [modelId, baseText, `· ${hint}${window ? ` ${window}` : ""}`].filter(Boolean).join(" ");
   }
   if (base === null) return undefined;
-  return `${modelId} ${label ?? "免费"}`;
+  return `${modelId} ${label ?? "free"}`;
 }

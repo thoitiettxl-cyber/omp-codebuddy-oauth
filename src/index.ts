@@ -181,7 +181,7 @@ export default async function codebuddyExtension(pi: ExtensionAPI) {
         name: "CodeBuddy (IOA)",
         async login(callbacks: OAuthLoginCallbacks): Promise<OAuthCredentials> {
           const state = await requestAuthState(server.url);
-          callbacks.onAuth({ url: state.url, instructions: "请在浏览器中完成 IOA 登录" });
+          callbacks.onAuth({ url: state.url, instructions: "Complete IOA login in your browser" });
           const expiresAt = Date.now() + POLL_TOTAL_TIMEOUT_MS;
           const tok = await pollForToken(server.url, state.state, expiresAt, callbacks.signal);
           if (!tok?.accessToken) throw new Error("CodeBuddy IOA login failed or timed out");

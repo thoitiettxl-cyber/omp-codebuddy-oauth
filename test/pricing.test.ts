@@ -27,9 +27,9 @@ describe("pricing (parse/format)", () => {
     expect(formatCreditsValue(0)).toBe("0");
   });
   it("formatFactor 转中文折扣", () => {
-    expect(formatFactor(0.5)).toBe("5折");
-    expect(formatFactor(0.75)).toBe("7.5折");
-    expect(formatFactor(0.333)).toBe("3.3折");
+    expect(formatFactor(0.5)).toBe("50% off");
+    expect(formatFactor(0.75)).toBe("25% off");
+    expect(formatFactor(0.333)).toBe("66.7% off");
   });
 });
 
@@ -62,7 +62,7 @@ describe("pricing (促销状态)", () => {
   };
   const free: RemotePromotion = {
     id: "hy3-free", kind: "discount", enabled: true, priority: 200,
-    modelIds: ["hy3"], badge: { label: "限时免费", display: "activeOnly" },
+    modelIds: ["hy3"], badge: { label: "limited-time free", display: "activeOnly" },
     discount: { factor: 0 },
     schedule: { timezone: "Asia/Shanghai", validFrom: "2026-07-06T00:00:00+08:00", validUntil: "2026-11-01T00:00:00+08:00" },
   };
@@ -107,14 +107,14 @@ describe("pricing (促销状态)", () => {
   });
   it("promotionWindowText 输出时段与有效期", () => {
     expect(promotionWindowText(night)).toBe("23:00–07:50");
-    expect(promotionWindowText(free)).toContain("至11/01"); // validUntil 是 2026-11-01T00:00+08:00（即10/31结束后）
+    expect(promotionWindowText(free)).toContain("until 11/01"); // validUntil 是 2026-11-01T00:00+08:00（即10/31结束后）
   });
 });
 
 describe("pricing (价格标签)", () => {
   const free: RemotePromotion = {
     kind: "discount", enabled: true, priority: 200, modelIds: ["hy3"],
-    badge: { label: "限时免费" }, discount: { factor: 0 },
+    badge: { label: "limited-time free" }, discount: { factor: 0 },
     schedule: { validUntil: "2026-11-01T00:00:00+08:00" },
   };
   const night: RemotePromotion = {
@@ -126,17 +126,17 @@ describe("pricing (价格标签)", () => {
   const noonBeijing = new Date("2026-10-15T04:00:00Z");
 
   it("仅单价", () => {
-    expect(priceLabelForModel("x0.79", undefined, "glm-5.3")).toBe("0.79分");
-    expect(priceLabelForModel("x0.34 credits", undefined, "fast-model")).toBe("0.34分");
-    expect(priceLabelForModel("x0.00", undefined, "x")).toBe("免费");
+    expect(priceLabelForModel("x0.79", undefined, "glm-5.3")).toBe("0.79 credits");
+    expect(priceLabelForModel("x0.34 credits", undefined, "fast-model")).toBe("0.34 credits");
+    expect(priceLabelForModel("x0.00", undefined, "x")).toBe("free");
     expect(priceLabelForModel(undefined, undefined, "x")).toBeUndefined();
   });
   it("生效折扣改写价格", () => {
-    expect(priceLabelForModel("x0.79", [night], "glm-5.2", nightBeijing)).toBe("0.4分(夜间折扣5折)");
-    expect(priceLabelForModel("x0.00", [free], "hy3", noonBeijing)).toBe("限时免费");
+    expect(priceLabelForModel("x0.79", [night], "glm-5.2", nightBeijing)).toBe("0.4 credits (discount, 50% off)");
+    expect(priceLabelForModel("x0.00", [free], "hy3", noonBeijing)).toBe("limited-time free");
   });
   it("折扣不生效时显示原价", () => {
-    expect(priceLabelForModel("x0.79", [night], "glm-5.2", noonBeijing)).toBe("0.79分");
+    expect(priceLabelForModel("x0.79", [night], "glm-5.2", noonBeijing)).toBe("0.79 credits");
   });
   it("角标型促销（无 discount 字段）保留价格 + 角标", () => {
     const badgeOnly: RemotePromotion = {
@@ -144,15 +144,15 @@ describe("pricing (价格标签)", () => {
       badge: { label: "错峰使用" },
       schedule: { daily: [{ start: "00:00", end: "23:59" }] },
     };
-    expect(priceLabelForModel("x0.51", [badgeOnly], "deepseek-v4-pro", noonBeijing)).toBe("0.51分(错峰使用)");
+    expect(priceLabelForModel("x0.51", [badgeOnly], "deepseek-v4-pro", noonBeijing)).toBe("0.51 credits(promo)");
   });
   it("footer 状态行", () => {
     // 生效中
-    expect(priceStatusForModel("glm-5.2", "x0.79", [night], nightBeijing)).toBe("glm-5.2 0.4分(夜间折扣5折)");
+    expect(priceStatusForModel("glm-5.2", "x0.79", [night], nightBeijing)).toBe("glm-5.2 0.4 credits (discount, 50% off)");
     // 白天：显示原价 + 即将折扣时段提示
-    expect(priceStatusForModel("glm-5.2", "x0.79", [night], noonBeijing)).toBe("glm-5.2 0.79分 · 夜间折扣 23:00–07:50");
+    expect(priceStatusForModel("glm-5.2", "x0.79", [night], noonBeijing)).toBe("glm-5.2 0.79 credits · discount 23:00–07:50");
     // 免费
-    expect(priceStatusForModel("hy3", "x0.00", [free], noonBeijing)).toBe("hy3 限时免费");
+    expect(priceStatusForModel("hy3", "x0.00", [free], noonBeijing)).toBe("hy3 limited-time free");
     // 无任何定价信息
     expect(priceStatusForModel("m", undefined, undefined)).toBeUndefined();
     // 生效中但 label 无法生成（无 badge/无单价的角标促销）→ 不能渲染字面 "undefined"
