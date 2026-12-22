@@ -116,16 +116,17 @@ export function modelSupportsImages(m: RemoteModel): boolean {
 /** RemoteModel → Pi ProviderModelConfig 所需字段。
  *  promotions 传入时把积分价格/当前生效折扣拼进 name（pi 的模型选择器
  *  详情行只渲染 name，是唯一能展示价格的入口；搜索文本也包含 name）。 */
-// CodeBuddy /v3/config 对 DeepSeek-V4.1-Flash 只声明 maxOutputTokens 128000，但网关不校验
-// max_tokens（实测 128001–4000000 均 HTTP 200 并正常开流）；DeepSeek 官方文档该模型
-// （V4.1-Flash-1214）最大输出 384K，故取两者较大值。
-const OUTPUT_OVERRIDES: Record<string, number> = {
-  "deepseek-v4.1-flash": 384_000,
-  "deepseek-v4.1-flash-sg": 384_000,
+// DeepSeek-V4.1-Flash: CodeBuddy /v3/config 只声明 maxOutputTokens 128000，但网关不校验
+// max_tokens（实测 128001–4000000 均 HTTP 200 并正常开流）。按 owner 指定设上限：
+// contextWindow 1,000,000 / maxTokens 262,144。
+const MODEL_LIMIT_OVERRIDES: Record<string, { contextWindow: number; maxTokens: number }> = {
+  "deepseek-v4.1-flash": { contextWindow: 1_000_000, maxTokens: 262_144 },
+  "deepseek-v4.1-flash-sg": { contextWindow: 1_000_000, maxTokens: 262_144 },
 };
 export function remoteModelToPi(m: RemoteModel, promotions?: RemotePromotion[]): PiModelConfig {
-  const contextWindow = m.maxAllowedSize ?? m.maxInputTokens ?? DEFAULT_CONTEXT;
-  const maxTokens = Math.max(m.maxOutputTokens ?? DEFAULT_MAX_TOKENS, OUTPUT_OVERRIDES[m.id] ?? 0);
+  const limits = MODEL_LIMIT_OVERRIDES[m.id];
+  const contextWindow = limits?.contextWindow ?? m.maxAllowedSize ?? m.maxInputTokens ?? DEFAULT_CONTEXT;
+  const maxTokens = limits?.maxTokens ?? m.maxOutputTokens ?? DEFAULT_MAX_TOKENS;
   const priceLabel = priceLabelForModel(m.credits, promotions, m.id);
   const cfg: PiModelConfig = {
     id: m.id,
