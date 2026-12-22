@@ -28,10 +28,10 @@ export interface RemotePromotion {
   hover?: { textZh?: string; textEn?: string };
 }
 
-/** "x0.79" → 0.79；空串/无数字（如 "x"）/无效输入 → null。 */
+/** "x0.79" → 0.79；也接受带单位后缀的 "x0.34 credits"；空串/无数字（如 "x"）/无效输入 → null。 */
 export function parseCredits(credits: string | undefined | null): number | null {
   if (typeof credits !== "string") return null;
-  const m = /^x?(\d+(?:\.\d+)?|\.\d+)$/i.exec(credits.trim());
+  const m = /^x?(\d+(?:\.\d+)?|\.\d+)(?:\s*credits?)?$/i.exec(credits.trim());
   if (!m) return null;
   const n = Number(m[1]);
   return Number.isFinite(n) && n >= 0 ? n : null;

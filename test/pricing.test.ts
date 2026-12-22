@@ -11,6 +11,8 @@ describe("pricing (parse/format)", () => {
     expect(parseCredits("x0.79")).toBe(0.79);
     expect(parseCredits("x0.00")).toBe(0);
     expect(parseCredits("  X1.62 ")).toBe(1.62);
+    expect(parseCredits("x0.34 credits")).toBe(0.34);
+    expect(parseCredits("x3.31 Credits")).toBe(3.31);
     expect(parseCredits(undefined)).toBeNull();
     expect(parseCredits("")).toBeNull();
     expect(parseCredits("abc")).toBeNull();
@@ -125,6 +127,7 @@ describe("pricing (价格标签)", () => {
 
   it("仅单价", () => {
     expect(priceLabelForModel("x0.79", undefined, "glm-5.3")).toBe("0.79分");
+    expect(priceLabelForModel("x0.34 credits", undefined, "fast-model")).toBe("0.34分");
     expect(priceLabelForModel("x0.00", undefined, "x")).toBe("免费");
     expect(priceLabelForModel(undefined, undefined, "x")).toBeUndefined();
   });
