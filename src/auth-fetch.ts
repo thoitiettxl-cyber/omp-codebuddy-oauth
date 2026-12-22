@@ -50,7 +50,24 @@ export function createAuthFetch(deps: AuthFetchDeps) {
       if (typeof body === "string") {
         try {
           const parsed = JSON.parse(body);
-          if (parsed.stream === true && !parsed.stream_options) { parsed.stream_options = { include_usage: true }; body = JSON.stringify(parsed); }
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            let changed = false;
+            if (parsed.stream === true && !parsed.stream_options) { parsed.stream_options = { include_usage: true }; changed = true; }
+            // CodeBuddy 网关要求 messages[0].role === "system"（否则 400 code 11128
+            // "first message is not system prompt"），且不接受 role:"developer"（同样 11128）。
+            // omp 的一次性压缩请求（MCP routing hint、skill description 等）只发单条 user
+            // 消息；在 provider 边界把 developer 归一为 system，并给非 system 开头补一条空 system。
+            if (Array.isArray(parsed.messages)) {
+              for (const m of parsed.messages) {
+                if (m && m.role === "developer") { m.role = "system"; changed = true; }
+              }
+              if (parsed.messages.length > 0 && parsed.messages[0]?.role !== "system") {
+                parsed.messages.unshift({ role: "system", content: "" });
+                changed = true;
+              }
+            }
+            if (changed) body = JSON.stringify(parsed);
+          }
         } catch {}
       }
       return doFetch()(`${server.url}${chatCompletionsPath}`, { method: "POST", headers, body: body as BodyInit, signal: init.signal });

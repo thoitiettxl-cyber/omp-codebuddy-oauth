@@ -71,6 +71,35 @@ describe("auth-fetch (pi)", () => {
     const sent = JSON.parse(spy.mock.calls[0][1].body);
     expect(sent).toEqual({ stream: false, messages: [] });
   });
+  it("首条消息非 system（单条 user 的一次性压缩请求）→ 补空 system 头", async () => {
+    const spy = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));
+    // vi.fn mock 与全局 fetch 签名不完全一致：测试仅读取调用参数
+    const af = createAuthFetch(makeDeps({ fetchImpl: spy as unknown as typeof fetch }));
+    const body = { stream: true, messages: [{ role: "user", content: "Write one routing hint" }] };
+    await af("https://x/v2/chat/completions", { method: "POST", body: JSON.stringify(body) });
+    const sent = JSON.parse(spy.mock.calls[0][1].body);
+    expect(sent.messages).toEqual([
+      { role: "system", content: "" },
+      { role: "user", content: "Write one routing hint" },
+    ]);
+    expect(sent.stream_options).toEqual({ include_usage: true });
+  });
+  it("首条已是 system → messages 原样不变", async () => {
+    const spy = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));
+    const af = createAuthFetch(makeDeps({ fetchImpl: spy as unknown as typeof fetch }));
+    const messages = [{ role: "system", content: "sys" }, { role: "user", content: "hi" }];
+    await af("https://x/v2/chat/completions", { method: "POST", body: JSON.stringify({ stream: false, messages }) });
+    const sent = JSON.parse(spy.mock.calls[0][1].body);
+    expect(sent.messages).toEqual(messages);
+  });
+  it("developer 角色归一为 system，且不重复补 system 头", async () => {
+    const spy = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));
+    const af = createAuthFetch(makeDeps({ fetchImpl: spy as unknown as typeof fetch }));
+    const body = { stream: false, messages: [{ role: "developer", content: "dev" }, { role: "user", content: "hi" }] };
+    await af("https://x/v2/chat/completions", { method: "POST", body: JSON.stringify(body) });
+    const sent = JSON.parse(spy.mock.calls[0][1].body);
+    expect(sent.messages).toEqual([{ role: "system", content: "dev" }, { role: "user", content: "hi" }]);
+  });
   it("请求路径用 chatCompletionsPath 而非硬拼", async () => {
     const spy = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));
     const af = createAuthFetch(makeDeps({ fetchImpl: spy as any, chatCompletionsPath: "/custom/path" }));
