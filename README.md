@@ -18,6 +18,19 @@ pi install npm:@tychenjiajun/pi-codebuddy-oauth
 
 与 [pi-codebuddy-sdk](https://github.com/RealAlexandreAI/pi-codebuddy-sdk)（spawn `codebuddy` CLI 子进程 + MCP bridge）不同，本扩展走**轻量 HTTP 直连**（`/v2/chat/completions`）：协议栈复用 pi-ai 内置 `openai-completions`，扩展只负责鉴权、模型发现、动态头注入与瞬时故障重试。无 CLI 依赖、无子进程、无会话文件管理。
 
+> **oh-my-pi (omp) fork** — this repository is a fork of [tychenjiajun/pi-codebuddy-oauth](https://github.com/tychenjiajun/pi-codebuddy-oauth) (tag `v0.1.16`, MIT) with patches for [oh-my-pi](https://github.com/can1357/oh-my-pi) (`omp`):
+> - Registers a custom `codebuddy-completions` API and streams through omp's built-in `streamSimple` (upstream imports `openAICompletionsApi` from `@earendil-works/pi-ai/compat`, which omp does not provide).
+> - Uses CodeBuddy CLI client identity (`X-IDE-Type/Name: CLI`, version `2.191.3`) so `/v3/config` returns the full CLI roster (26 chat models) instead of the 2-model VSCode `craft` subset.
+> - Defaults to the international endpoint `https://www.codebuddy.ai`; set `CODEBUDDY_NETWORK=internal` for the China endpoint (`copilot.tencent.com`).
+> - Trusts `supportsReasoning` from the model catalog and filters out non-chat models.
+>
+> Install for omp:
+> ```bash
+> omp plugin install github:thoitiettxl-cyber/omp-codebuddy-oauth
+> # or from a checkout: omp plugin link .
+> ```
+> Then run `omp login codebuddy` (or `/login` in omp) and pick a model with `--model codebuddy/<id>` or `/model`.
+
 ## 特性
 
 - **OAuth 登录** — Pi 原生 `/login` 流程接入 IOA：`/v2/plugin/auth/state` → 浏览器 → 轮询 token。token 刷新由 Pi 双检锁托管（5 分钟 skew 预刷新）。

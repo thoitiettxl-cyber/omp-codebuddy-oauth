@@ -3,11 +3,11 @@
 // src/config.ts — 平移自 opencode-codebuddy-oauth；去掉 SSE 配置与 OpenCode auth.json 路径
 export const PROVIDER_ID = "codebuddy";
 export const CHAT_COMPLETIONS_PATH = "/v2/chat/completions";
-export const PLATFORM = "VSCode";
-export const APP_VERSION = "4.9.29177644";
-export const IDE_NAME = "VSCode";
-export const IDE_TYPE = "VSCode";
-export const IDE_VERSION = "1.119.0";
+export const PLATFORM = "CLI";
+export const APP_VERSION = "2.191.3";
+export const IDE_NAME = "CLI";
+export const IDE_TYPE = "CLI";
+export const IDE_VERSION = "2.191.3";
 export const DOMAIN_DEFAULT = "www.codebuddy.cn";
 export const PRODUCT = "SaaS";
 export const AGENT_INTENT = "craft";
@@ -38,7 +38,7 @@ function num(v: string | undefined, d: number): number {
 export function getConfig(): CodeBuddyConfig {
   return {
     endpoint: process.env.CODEBUDDY_ENDPOINT || "",
-    network: (process.env.CODEBUDDY_NETWORK || "internal").toLowerCase() as CodeBuddyConfig["network"],
+    network: (process.env.CODEBUDDY_NETWORK || "internet").toLowerCase() as CodeBuddyConfig["network"],
     auth: (process.env.CODEBUDDY_AUTH || "auto").toLowerCase() as CodeBuddyConfig["auth"],
     model: process.env.CODEBUDDY_MODEL || "",
     stableConversationId: process.env.CODEBUDDY_STABLE_CONVERSATION !== "0",

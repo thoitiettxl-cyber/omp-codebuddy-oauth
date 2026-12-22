@@ -10,7 +10,7 @@ import type {
   ProviderHeaders,
   SimpleStreamOptions,
 } from "@earendil-works/pi-ai";
-import { openAICompletionsApi } from "@earendil-works/pi-ai/compat";
+import { streamSimple } from "@earendil-works/pi-ai";
 
 type FetchFn = (url: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
@@ -25,7 +25,7 @@ export interface CodebuddyStreamOptions {
  * - fetch 换成拦截器
  */
 export function createCodebuddyStreamSimple(fetchFn: FetchFn, extra?: CodebuddyStreamOptions) {
-  const builtin = openAICompletionsApi().streamSimple;
+  const builtin = streamSimple;
   return function streamCodebuddy(
     model: Model<any>,
     context: TranscriptContext,
@@ -37,6 +37,6 @@ export function createCodebuddyStreamSimple(fetchFn: FetchFn, extra?: CodebuddyS
       ...(dynamicHeaders ? { headers: { ...options?.headers, ...dynamicHeaders } as ProviderHeaders } : {}),
       fetch: fetchFn as unknown as typeof globalThis.fetch,
     };
-    return builtin(model, context, opts);
+    return builtin({ ...model, api: "openai-completions" } as Model<any>, context, opts);
   };
 }

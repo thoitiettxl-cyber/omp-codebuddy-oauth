@@ -76,12 +76,20 @@ export async function fetchRemoteConfig(
   const allModels = body.data.models || [];
   const promotions = body.data.modelPromotions || [];
   const modelMap = new Map(allModels.map((m) => [m.id, m]));
-  const craftAgent = (body.data.agents || []).find((a) => a.name === AGENT_INTENT);
-  const craftIds = craftAgent?.models || [];
-  if (craftIds.length === 0) return { models: [DEFAULT_MODEL], promotions };
-  const models = craftIds
+  const agents = body.data.agents || [];
+  const agent = agents.find((a) => a.name === "cli") ?? agents.find((a) => a.name === AGENT_INTENT);
+  const agentIds = agent?.models || [];
+  if (agentIds.length === 0) return { models: [DEFAULT_MODEL], promotions };
+  const models = agentIds
     .map((id) => modelMap.get(id))
-    .filter((m): m is RemoteModel => m !== undefined && m.supportsToolCall !== false);
+    .filter(
+      (m): m is RemoteModel =>
+        m !== undefined &&
+        m.supportsToolCall !== false &&
+        (m as any).disabled !== true &&
+        (m.maxAllowedSize ?? m.maxInputTokens) !== undefined &&
+        m.maxOutputTokens !== undefined,
+    );
   return { models, promotions };
 }
 
@@ -115,7 +123,7 @@ export function remoteModelToPi(m: RemoteModel, promotions?: RemotePromotion[]):
   const cfg: PiModelConfig = {
     id: m.id,
     name: priceLabel ? `${m.name} · ${priceLabel}` : m.name,
-    reasoning: m.supportsReasoning !== false && detectThinking(m.id),
+    reasoning: m.supportsReasoning === true || (m.supportsReasoning !== false && detectThinking(m.id)),
     input: modelSupportsImages(m) ? ["text", "image"] : ["text"],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow,

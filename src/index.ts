@@ -171,7 +171,7 @@ export default async function codebuddyExtension(pi: ExtensionAPI) {
     pi.registerProvider(PROVIDER_ID, {
       name: "CodeBuddy",
       baseUrl: `${server.url}/v2`,
-      api: "openai-completions",
+      api: "codebuddy-completions",
       // 认证统一由 auth-fetch 拦截器注入（oauth 双头身份 + api 双头 key）；
       // apiKey 仅作为 OpenAI client 的占位（拦截器会覆写 Authorization）
       apiKey: cfg.apiKey || "not-used",
