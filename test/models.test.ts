@@ -27,6 +27,11 @@ describe("models (pi)", () => {
     const p = remoteModelToPi({ id: "a", name: "A", maxAllowedSize: 256000, maxInputTokens: 128000 });
     expect(p.contextWindow).toBe(256000);
   });
+  it("DeepSeek-V4.1-Flash maxTokens 提升到官方 384K，其他模型不受影响", () => {
+    expect(remoteModelToPi({ id: "deepseek-v4.1-flash", name: "D", maxOutputTokens: 128000 }).maxTokens).toBe(384000);
+    expect(remoteModelToPi({ id: "deepseek-v4.1-flash-sg", name: "D", maxOutputTokens: 128000 }).maxTokens).toBe(384000);
+    expect(remoteModelToPi({ id: "hy4-preview", name: "H", maxOutputTokens: 64000 }).maxTokens).toBe(64000);
+  });
   it("缺省尺寸走 DEFAULT", () => {
     const p = remoteModelToPi({ id: "a", name: "A" });
     expect(p.contextWindow).toBe(131_072);
