@@ -1,6 +1,6 @@
 {
   "name": "@tychenjiajun/pi-codebuddy-oauth",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "description": "Pi extension that registers CodeBuddy (IOA, Tencent) as an OpenAI-compatible HTTP provider with OAuth login or API-key auth, auto model discovery, and retries",
   "homepage": "https://pi.dev/packages/@tychenjiajun/pi-codebuddy-oauth",
   "license": "MIT",
@@ -52,10 +52,10 @@
     "@earendil-works/pi-coding-agent": "*"
   },
   "devDependencies": {
-    "@earendil-works/pi-ai": "^1.10.0",
-    "@earendil-works/pi-coding-agent": "^1.10.0",
+    "@earendil-works/pi-ai": "^1.11.0",
+    "@earendil-works/pi-coding-agent": "^1.11.0",
     "@types/node": "^26.6.12",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
 }
