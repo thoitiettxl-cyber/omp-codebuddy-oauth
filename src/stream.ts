@@ -10,7 +10,7 @@ import type {
   ProviderHeaders,
   SimpleStreamOptions,
 } from "@earendil-works/pi-ai";
-import { streamSimple } from "@earendil-works/pi-ai";
+import { streamSimple } from "@earendil-works/pi-ai/compat";
 
 type FetchFn = (url: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
