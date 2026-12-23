@@ -64,12 +64,67 @@ describe("auth-fetch (pi)", () => {
     const sent = JSON.parse(spy.mock.calls[0][1].body);
     expect(sent.stream_options).toEqual({ include_usage: false });
   });
-  it("非流式原样透传（不注入 stream_options）", async () => {
+  it("非流式不注入 stream_options", async () => {
     const spy = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));
     const af = createAuthFetch(makeDeps({ fetchImpl: spy as any }));
     await af("https://x/v2/chat/completions", { method: "POST", body: JSON.stringify({ stream: false, messages: [] }) });
     const sent = JSON.parse(spy.mock.calls[0][1].body);
-    expect(sent).toEqual({ stream: false, messages: [] });
+    expect(sent.stream).toBe(false);
+    expect(sent.stream_options).toBeUndefined();
+  });
+  it("请求体对齐 CLI：store/max_completion_tokens/cache_retention/推理字段/extra_vars", async () => {
+    const spy = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));
+    const af = createAuthFetch(makeDeps({ fetchImpl: spy as any }));
+    const body = {
+      model: "m", stream: true, store: false, max_completion_tokens: 1024,
+      prompt_cache_key: "k", prompt_cache_retention: "24h", reasoning_effort: "max",
+      messages: [{ role: "system", content: "s" }],
+    };
+    await af("https://x/v2/chat/completions", { method: "POST", body: JSON.stringify(body) });
+    const sent = JSON.parse(spy.mock.calls[0][1].body);
+    expect(sent.store).toBeUndefined();
+    expect(sent.max_completion_tokens).toBeUndefined();
+    expect(sent.max_tokens).toBe(1024);
+    expect(sent.prompt_cache_key).toBeUndefined();
+    expect(sent.prompt_cache_retention).toBeUndefined();
+    expect(sent.cache_retention).toBe("long");
+    expect(sent.reasoning_summary).toBe("auto");
+    expect(sent.verbosity).toBe("high");
+    expect(sent.extra_vars.initiator).toBe("user");
+    expect(sent.extra_vars.interactionType).toBe("prompt");
+    const meta = JSON.parse(sent.extra_vars.harnessMetadata);
+    expect(meta).toMatchObject({ schemaVersion: 1, harnessVersion: "2.191.3", stepIndex: 0, agent: { depth: 0 } });
+    expect(typeof meta.contextWindowId).toBe("string");
+  });
+  it("非推理请求不注入 reasoning_summary/verbosity", async () => {
+    const spy = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));
+    const af = createAuthFetch(makeDeps({ fetchImpl: spy as any }));
+    await af("https://x/v2/chat/completions", { method: "POST", body: JSON.stringify({ model: "m", stream: true, messages: [{ role: "system", content: "s" }] }) });
+    const sent = JSON.parse(spy.mock.calls[0][1].body);
+    expect(sent.reasoning_summary).toBeUndefined();
+    expect(sent.verbosity).toBeUndefined();
+  });
+  it("cfg.model 覆盖请求体 model", async () => {
+    const spy = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));
+    const af = createAuthFetch(makeDeps({ fetchImpl: spy as any, cfg: { model: "forced" } as any }));
+    await af("https://x/v2/chat/completions", { method: "POST", body: JSON.stringify({ model: "m", messages: [] }) });
+    expect(JSON.parse(spy.mock.calls[0][1].body).model).toBe("forced");
+  });
+  it("剥离非 CLI 头（SDK/omp 注入的 x-session-id 等）", async () => {
+    const spy = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));
+    const af = createAuthFetch(makeDeps({ fetchImpl: spy as any }));
+    const init = {
+      method: "POST", body: "{}",
+      headers: {
+        "x-session-id": "s", "x-stainless-timeout": "900", "x-env-id": "production",
+        "x-product-version": "2.191.3", "x-model-id": "m", "x-request-trace-id": "t",
+      },
+    };
+    await af("https://x/v2/chat/completions", init);
+    const headers = spy.mock.calls[0][1].headers as Headers;
+    for (const k of ["x-session-id", "x-stainless-timeout", "x-env-id", "x-product-version", "x-model-id", "x-request-trace-id"]) {
+      expect(headers.get(k)).toBeNull();
+    }
   });
   it("首条消息非 system（单条 user 的一次性压缩请求）→ 补空 system 头", async () => {
     const spy = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));

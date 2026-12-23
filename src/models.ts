@@ -18,7 +18,13 @@ export interface PiModelConfig {
   contextWindow: number;
   maxTokens: number;
   thinkingLevelMap?: Record<string, string>;
-  compat?: { supportsDeveloperRole?: boolean };
+  compat?: {
+    supportsDeveloperRole?: boolean;
+    supportsStore?: boolean;
+    maxTokensField?: "max_completion_tokens" | "max_tokens";
+    promptCacheKeyMode?: "auto" | "disabled" | "enabled";
+    supportsLongCacheRetention?: boolean;
+  };
   // 提示缓存配置（与 Pi 的 ModelPromptCache 匹配）
   promptCache?: {
     long?: number;   // 长期缓存预热时间（秒）
@@ -138,7 +144,15 @@ export function remoteModelToPi(m: RemoteModel, promotions?: RemotePromotion[]):
     // CodeBuddy 网关不接受 assistant-role 之外的 system→developer 角色：pi-ai 对
     // reasoning 模型默认发 role:"developer" 承载 systemPrompt，网关返回 400 (code 11128)，
     // 且 body 无 error 字段 → OpenAI SDK 报 "400 status code (no body)"。强制回退 system。
-    compat: { supportsDeveloperRole: false },
+    // 对齐 CLI 请求体：无 store、max_tokens、无 prompt_cache_key/prompt_cache_retention
+    // （CLI 用 cache_retention:"long"，由 auth-fetch 归一补上）。
+    compat: {
+      supportsDeveloperRole: false,
+      supportsStore: false,
+      maxTokensField: "max_tokens",
+      promptCacheKeyMode: "disabled",
+      supportsLongCacheRetention: false,
+    },
   };
   const effort = m.reasoning?.defaultEffort ?? m.reasoning?.effort;
   const efforts = m.reasoning?.supportedEfforts;

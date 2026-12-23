@@ -6,9 +6,8 @@
 // 3. 401/403 刷新经 refreshAndPersist 回调落地到 Pi CredentialStore（由 index.ts 接线）
 // 4. 11133 瞬时 400 退避重发保留
 import type { AuthState } from "./auth-state.js";
-import type { CodeBuddyConfig } from "./config.js";
+import { APP_VERSION, type CodeBuddyConfig } from "./config.js";
 import type { Logger } from "./log.js";
-import type { TokenPair } from "./auth-flow.js";
 
 export type AuthFetchDeps = {
   getAuth: () => Promise<AuthState | null>;
@@ -45,14 +44,48 @@ export function createAuthFetch(deps: AuthFetchDeps) {
       const headers = new Headers(init.headers as HeadersInit);
       const identity = a.type === "oauth" ? resolveIdentity(decodeJwtPayload(a.access), cfg) : { tenantId:"", enterpriseId:"", userId:"" };
       for (const [k,v] of Object.entries(buildAuthHeaders(a, identity))) headers.set(k, v);
+      // 去掉非 CLI 请求头（omp/OpenAI SDK 会注入的 x-session-id、x-stainless-timeout 等）
+      for (const name of ["x-session-id", "x-stainless-timeout", "x-env-id", "x-product-version", "x-model-id", "x-request-trace-id"]) {
+        headers.delete(name);
+      }
+
       let body: BodyInit | null | undefined = init.body as BodyInit;
       // 仅处理字符串 JSON body；其他类型（Stream/FormData/Blob）跳过解析直接透传
       if (typeof body === "string") {
         try {
           const parsed = JSON.parse(body);
-          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && (Array.isArray(parsed.messages) || typeof parsed.model === "string")) {
             let changed = false;
+            if (cfg.model && parsed.model !== cfg.model) { parsed.model = cfg.model; changed = true; }
             if (parsed.stream === true && !parsed.stream_options) { parsed.stream_options = { include_usage: true }; changed = true; }
+            // 对齐 CodeBuddy CLI 请求体：store 不发；max_tokens 而非 max_completion_tokens；
+            // 提示缓存用 cache_retention:"long"（不发 prompt_cache_key/prompt_cache_retention）；
+            // 推理请求附带 reasoning_summary:"auto" 与 verbosity:"high"；extra_vars 带 harnessMetadata。
+            if ("store" in parsed) { delete parsed.store; changed = true; }
+            if (parsed.max_completion_tokens !== undefined) {
+              if (parsed.max_tokens === undefined) parsed.max_tokens = parsed.max_completion_tokens;
+              delete parsed.max_completion_tokens;
+              changed = true;
+            }
+            if ("prompt_cache_key" in parsed) { delete parsed.prompt_cache_key; changed = true; }
+            if ("prompt_cache_retention" in parsed) { delete parsed.prompt_cache_retention; changed = true; }
+            if (parsed.cache_retention === undefined) { parsed.cache_retention = "long"; changed = true; }
+            if (parsed.reasoning_effort !== undefined) {
+              if (parsed.reasoning_summary === undefined) { parsed.reasoning_summary = "auto"; changed = true; }
+              if (parsed.verbosity === undefined) { parsed.verbosity = "high"; changed = true; }
+            }
+            const harnessMetadata = JSON.stringify({
+              schemaVersion: 1,
+              harnessVersion: cfg.appVersion || APP_VERSION,
+              stepIndex: 0,
+              contextWindowId: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}`,
+              agent: { depth: 0 },
+            });
+            const extraVars = parsed.extra_vars && typeof parsed.extra_vars === "object" ? parsed.extra_vars : {};
+            if (extraVars.harnessMetadata === undefined) { extraVars.harnessMetadata = harnessMetadata; changed = true; }
+            if (extraVars.initiator === undefined) { extraVars.initiator = "user"; changed = true; }
+            if (extraVars.interactionType === undefined) { extraVars.interactionType = "prompt"; changed = true; }
+            if (parsed.extra_vars !== extraVars) { parsed.extra_vars = extraVars; changed = true; }
             // CodeBuddy 网关要求 messages[0].role === "system"（否则 400 code 11128
             // "first message is not system prompt"），且不接受 role:"developer"（同样 11128）。
             // omp 的一次性压缩请求（MCP routing hint、skill description 等）只发单条 user

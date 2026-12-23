@@ -44,6 +44,10 @@ describe("models (pi)", () => {
   it("reasoning 模型强制 system 角色（CodeBuddy 拒绝 developer → 400）", () => {
     const p = remoteModelToPi({ id: "claude-x", name: "X", supportsReasoning: true });
     expect(p.compat?.supportsDeveloperRole).toBe(false);
+    expect(p.compat?.supportsStore).toBe(false);
+    expect(p.compat?.maxTokensField).toBe("max_tokens");
+    expect(p.compat?.promptCacheKeyMode).toBe("disabled");
+    expect(p.compat?.supportsLongCacheRetention).toBe(false);
     const model: any = { ...p, api: "openai-completions", provider: "codebuddy", baseUrl: "https://x/v2" };
     const captured: any[] = [];
     const fetchFn = (async () => new Response("data: [DONE]\n\n", { status: 200, headers: { "Content-Type": "text/event-stream" } })) as any;

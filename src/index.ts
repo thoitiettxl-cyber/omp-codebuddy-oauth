@@ -2,7 +2,7 @@
 //
 // 数据流：
 //   Pi agent → modelRuntime.streamSimple（auth 解析 + before_provider_headers 合并）
-//     → 本插件 streamSimple wrapper（注入 22 头 + 自定义 fetch）
+//     → 本插件 streamSimple wrapper（注入 CLI 对齐请求头 + 自定义 fetch）
 //     → auth-fetch 拦截器（认证头注入 + 401/403 刷新重试 + 11133 瞬时 400 退避）
 //     → ${server}/v2/chat/completions
 //
@@ -36,6 +36,7 @@ export default async function codebuddyExtension(pi: ExtensionAPI) {
   const server = resolveServerUrl(cfg);
   const logger = createLogger();
   const conversationIds = new LRUMap<string, string>(cfg.conversationMapMax);
+  const conversationRequestIds = new LRUMap<string, string>(cfg.conversationMapMax);
   const discoveryCache = new DiscoveryCache({
     ttlMs: 5 * 60 * 1000,
     fetchFn: (token, signal) => fetchRemoteConfig(token, server, signal),
@@ -115,8 +116,8 @@ export default async function codebuddyExtension(pi: ExtensionAPI) {
     chatCompletionsPath: CHAT_COMPLETIONS_PATH,
   });
   const streamSimple = createCodebuddyStreamSimple(authFetch, {
-    buildHeaders: (model, options) =>
-      buildRequestHeaders(options?.sessionId, model.id, { cfg, server, lru: conversationIds }),
+    buildHeaders: (_model, options) =>
+      buildRequestHeaders(options?.sessionId, { cfg, server, lru: conversationIds, turnLru: conversationRequestIds }),
   });
 
   // --- 模型列表 ---
@@ -250,7 +251,10 @@ export default async function codebuddyExtension(pi: ExtensionAPI) {
   // --- compaction 后淘汰 conversation-id（对应 opencode session.compacted）---
   pi.on("session_before_compact", (_event, ctx) => {
     const sid = ctx.sessionManager.getSessionId();
-    if (sid) conversationIds.delete(sid);
+    if (sid) {
+      conversationIds.delete(sid);
+      conversationRequestIds.delete(sid);
+    }
   });
 
   // --- footer 状态行：当前模型的积分价格/生效折扣 ---
@@ -278,6 +282,8 @@ export default async function codebuddyExtension(pi: ExtensionAPI) {
   // 外部 reload 后可能从未捕获过 ctx → footer 静默不再刷新；事件 ctx 也不会是陈旧引用
   pi.on("turn_end", (_event, ctx) => {
     lastCtx = ctx;
+    const sid = ctx.sessionManager.getSessionId();
+    if (sid) conversationRequestIds.delete(sid);
     refreshPricingStatus(ctx);
   });
 }

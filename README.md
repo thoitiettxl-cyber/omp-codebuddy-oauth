@@ -81,7 +81,7 @@ export CODEBUDDY_API_KEY=ck_xxx
 | `CODEBUDDY_NETWORK` | `internal` | `internal`/`ioa` → 国内端点；其他 → 国际端点 |
 | `CODEBUDDY_AUTH` | `auto` | `auto` / `oauth` / `api` |
 | `CODEBUDDY_API_KEY` | _(空)_ | API Key（`ck_xxx`），`auto` 模式下隐含启用 API Key 模式 |
-| `CODEBUDDY_MODEL` | _(空)_ | 强制覆盖请求 model（写进 `X-Model-ID`） |
+| `CODEBUDDY_MODEL` | _(空)_ | 强制覆盖请求体 `model` |
 | `CODEBUDDY_STABLE_CONVERSATION` | `1` | `0` 关闭 session 级 conversation-id 稳定化 |
 | `CODEBUDDY_CONVERSATION_MAP_MAX` | `1000` | session → conversationId LRU 容量 |
 | `CODEBUDDY_TENANT_ID` / `CODEBUDDY_ENTERPRISE_ID` / `CODEBUDDY_USER_ID` | _(从 JWT 提)_ | 覆盖自动提取的身份头（仅 OAuth 模式） |
@@ -93,7 +93,7 @@ Pi agent
   │ modelRuntime.streamSimple（auth 解析 / 凭据刷新）
   ▼
 streamSimple wrapper（src/stream.ts）
-  │ 注入 22 头（X-Conversation-ID 稳定化 / B3 / X-Model-ID …）
+  │ 注入 CLI 对齐请求头（X-Conversation-ID 稳定化 / B3 / traceparent / baggage …）
   │ 注入自定义 fetch
   ▼
 auth-fetch 拦截器（src/auth-fetch.ts）
